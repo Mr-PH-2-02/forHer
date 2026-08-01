@@ -621,6 +621,35 @@ footer strong{
   50%{ height:16px; }
 }
 
+/* ============================================================
+   15. SCROLL SHOWER — falls from above when a section enters view
+============================================================ */
+.shower-layer{
+  position:fixed;
+  inset:0;
+  z-index:6;
+  pointer-events:none;
+  overflow:hidden;
+}
+.shower-item{
+  position:absolute;
+  top:-60px;
+  opacity:0;
+  will-change:transform, opacity;
+  animation-name:dropFall;
+  animation-timing-function:cubic-bezier(.34,.02,.7,1);
+  animation-fill-mode:forwards;
+}
+@keyframes dropFall{
+  0%{ opacity:0; transform:translateY(0) translateX(0) rotate(0deg); }
+  8%{ opacity:1; }
+  85%{ opacity:0.9; }
+  100%{ opacity:0; transform:translateY(105vh) translateX(var(--drift,0px)) rotate(var(--spin,180deg)); }
+}
+
+/* subtle parallax response for ambient orbs */
+.orb{ transition:transform 0.2s linear; }
+
 /* responsive spacing tweaks */
 @media (max-width:600px){
   .section{ padding:10vh 6vw; }
@@ -641,6 +670,7 @@ footer strong{
 <canvas id="fireflies-canvas"></canvas>
 <canvas id="petals-canvas"></canvas>
 <div class="whisper-layer" id="whisperLayer"></div>
+<div class="shower-layer" id="showerLayer"></div>
 
 <!-- ============================================================
      OPTIONAL BACKGROUND MUSIC
@@ -772,7 +802,7 @@ footer strong{
 ============================================================ -->
 <footer>
   Made with <span class="heart-mark">❤</span> by
-  <strong>Nandhu Jannath</strong>
+  <strong>Your Name</strong>
 </footer>
 
 <script>
@@ -808,13 +838,13 @@ const TIMELINE = [
 ============================================================ */
 (function buildCarousel(){
   const track = document.getElementById('carouselTrack');
-  const total = 21;
+  const total = 20;
   const buildSet = () => {
     for(let i=1;i<=total;i++){
       const card = document.createElement('div');
       card.className = 'photo-card';
       card.innerHTML = `
-        <img src="images/photo${i}.jpeg" alt="A memory together" loading="lazy"
+        <img src="images/photo${i}.jpg" alt="A memory together" loading="lazy"
              onerror="this.style.display='none'; this.parentElement.querySelector('.fallback').style.display='flex';">
         <div class="fallback" style="display:none;">
           <span>photo ${i}</span>
@@ -895,6 +925,93 @@ const TIMELINE = [
     });
   }, { threshold:0.15 });
   items.forEach(el => io.observe(el));
+})();
+
+/* ============================================================
+   SCROLL SHOWER — a soft fall of petals / hearts / gold sparks
+   drifts down from the top of the screen the first time each
+   section scrolls into view.
+============================================================ */
+(function scrollShower(){
+  if(reducedMotionCheck()) return;
+
+  const layer = document.getElementById('showerLayer');
+  const SYMBOLS = [
+    { char:'✿', color:'var(--rose)',     size:[14,22] },
+    { char:'❤', color:'var(--maroon)',   size:[10,16] },
+    { char:'✦', color:'var(--gold-soft)',size:[8,14] }
+  ];
+
+  function dropOne(originLeft){
+    const pick = SYMBOLS[Math.floor(Math.random()*SYMBOLS.length)];
+    const el = document.createElement('span');
+    const size = pick.size[0] + Math.random()*(pick.size[1]-pick.size[0]);
+    const duration = 4 + Math.random()*3.5;
+    const drift = (Math.random()*160 - 80) + 'px';
+    const spin = (Math.random()>0.5 ? 1 : -1) * (180 + Math.random()*360) + 'deg';
+
+    el.className = 'shower-item';
+    el.textContent = pick.char;
+    el.style.left = originLeft + 'vw';
+    el.style.fontSize = size + 'px';
+    el.style.color = pick.color;
+    el.style.textShadow = `0 0 10px ${pick.color}`;
+    el.style.setProperty('--drift', drift);
+    el.style.setProperty('--spin', spin);
+    el.style.animationDuration = duration + 's';
+
+    layer.appendChild(el);
+    setTimeout(() => el.remove(), duration*1000 + 200);
+  }
+
+  function triggerShower(count){
+    const spread = 90; // vw spread, keeps a small margin each side
+    for(let i=0;i<count;i++){
+      const left = 5 + Math.random()*spread;
+      setTimeout(() => dropOne(left), i*70);
+    }
+  }
+
+  const sections = document.querySelectorAll('section.section');
+  const sectionIo = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if(entry.isIntersecting){
+        triggerShower(10 + Math.floor(Math.random()*6));
+        sectionIo.unobserve(entry.target);
+      }
+    });
+  }, { threshold:0.25 });
+  sections.forEach(sec => sectionIo.observe(sec));
+})();
+
+function reducedMotionCheck(){
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/* ============================================================
+   PARALLAX — ambient orbs drift gently as the page scrolls
+============================================================ */
+(function parallaxOrbs(){
+  if(reducedMotionCheck()) return;
+  const orb1 = document.querySelector('.orb-1');
+  const orb2 = document.querySelector('.orb-2');
+  const orb3 = document.querySelector('.orb-3');
+  let ticking = false;
+
+  function apply(){
+    const y = window.scrollY;
+    if(orb1) orb1.style.transform = `translateY(${y*0.06}px)`;
+    if(orb2) orb2.style.transform = `translateY(${-y*0.04}px)`;
+    if(orb3) orb3.style.transform = `translateY(${y*0.03}px) translateX(${-y*0.02}px)`;
+    ticking = false;
+  }
+
+  window.addEventListener('scroll', () => {
+    if(!ticking){
+      requestAnimationFrame(apply);
+      ticking = true;
+    }
+  }, { passive:true });
 })();
 
 /* ============================================================
